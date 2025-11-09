@@ -1,82 +1,98 @@
 version: '3.5'
 
 services:
-  # survival:
-  #   container_name: minecraft_survival
-  #   image: itzg/minecraft-server
-  #   environment:
-  #     EULA: "TRUE"
-  #     TYPE: "PAPER"
-  #     # DEBUG: "TRUE"
-  #     ONLINE_MODE: "FALSE"
-  #     MODRINTH_MODPACK: "essentialsx"
-  #     SPIGET_RESOURCES: "28140,34315"
-  #     PLUGINS: "https://dev.bukkit.org/projects/worldguard/files/latest,https://dev.bukkit.org/projects/worldedit/files/latest"
-  #   volumes:
-  #     - ${MC_VOLUME_PATH}/survival:/data
-  #     - /etc/timezone:/etc/timezone:ro
-  #   stdin_open: true
-  #   tty: true
-  creative:
-    container_name: minecraft_creative
+  survival:
+    container_name: minecraft_survival
     image: itzg/minecraft-server
     environment:
       EULA: "TRUE"
       TYPE: "PAPER"
       # DEBUG: "TRUE"
       ONLINE_MODE: "FALSE"
-      MODE: "creative"
-      DIFFICULTY: "peaceful"
+      MODRINTH_PROJECTS: "essentialsx,essentialsx-chat-module,essentialsx-spawn,luckperms,viaversion,coreprotect,griefprevention,worldedit,worldguard"
+      SPIGET_RESOURCES: "34315"
+      VERSION: "1.21.8"
     volumes:
-      - ${MC_VOLUME_PATH}/creative:/data
+      - ${MC_VOLUME_PATH}/survival:/data
       - /etc/timezone:/etc/timezone:ro
     stdin_open: true
     tty: true
-  # gtnh:
-  #   container_name: minecraft_gtnh
-  #   image: gtnh/gtnh
-  #   build:
-  #     context: .
-  #     dockerfile: ./gtnh-Dockerfile
-  #   ports:
-  #     - "25567:25565"
-  #   volumes:
-  #     - ${MC_VOLUME_PATH}/gtnh:/app
-  #     - /etc/timezone:/etc/timezone:ro
-  #   stdin_open: true
-  #   tty: true
   proxy:
     container_name: minecraft_velocity
-    image: itzg/bungeecord
+    image: itzg/mc-proxy
     environment:
       TYPE: VELOCITY
       DEBUG: "true"
+      MODRINTH_PROJECTS: "geyser:W6gBxDLJ,viaversion,viabackwards"
+      MINECRAFT_VERSION: "1.21.10"
+      PLUGINS: "https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/velocity"
     ports:
-      - "25566:25577"
+      - "25565:25577"
+      - 19132:19132/udp
+      - 19133:19133/udp
     volumes:
       - ./velocity.toml:/config/velocity.toml
       - ./forwarding.secret:/server/forwarding.secret
       - ${MC_VOLUME_PATH}/velocity:/server
       - /etc/timezone:/etc/timezone:ro
+    restart: on-failure
     stdin_open: true
     tty: true
-  dozzle:
-    container_name: minecraft_dozzle
-    image: amir20/dozzle:latest
-    environment:
-      DOZZLE_AUTH_PROVIDER: simple
-      DOZZLE_ENABLE_ACTIONS: "true"
+  webproxy:
+    image: nginx:latest
+    container_name: webproxy
+    ports:
+      - "80:80"
+      - "443:443"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ${MC_VOLUME_PATH}/dozzle:/data
-      - ./users.yml:/data/users.yml
-    ports:
-      - 8888:8080
-  mumble:
-    container_name: mumble
-    image: mumblevoip/mumble-server:latest
-    hostname: mumble
-    restart: on-failure
-    ports:
-      - 64738:64738
-      - 64738:64738/udp
+      - ./nginx.conf:/etc/nginx/nginx.conf
+  filebrowser:
+    image: filebrowser/filebrowser:s6
+    container_name: filebrowser
+    volumes:
+      - ${MC_VOLUME_PATH}:/srv
+      - ${MC_VOLUME_PATH}/filebrowser/database:/database
+      - ${MC_VOLUME_PATH}/filebrowser/config:/config
+    environment:
+      - FB_BASEURL=/files
+      - FB_LOGLEVEL=info
+    restart: unless-stopped
+#  dozzle:
+#    container_name: dozzle
+#    image: amir20/dozzle:latest
+#    environment:
+#      DOZZLE_AUTH_PROVIDER: simple
+#      DOZZLE_ENABLE_ACTIONS: "true"
+#    volumes:
+#      - /var/run/docker.sock:/var/run/docker.sock
+#      - ${MC_VOLUME_PATH}/dozzle:/data
+#      - ./users.yml:/data/users.yml
+#    restart: on-failure
+#  mumble:
+#    container_name: mumble
+#    image: mumblevoip/mumble-server:latest
+#    hostname: mumble
+#    restart: on-failure
+#    ports:
+#      - 64738:64738
+#      - 64738:64738/udp
+    # beszel:
+    #   image: henrygd/beszel:latest
+    #   container_name: beszel
+    #   restart: unless-stopped
+    #   extra_hosts:
+    #     - host.docker.internal:host-gateway
+    #   volumes:
+    #     - ${MC_VOLUME_PATH}/beszel/data:/beszel_data
+
+    # beszel-agent:
+    #   image: henrygd/beszel-agent:latest
+    #   container_name: beszel-agent
+    #   restart: unless-stopped
+    #   network_mode: host
+    #   volumes:
+    #     - /var/run/docker.sock:/var/run/docker.sock:ro
+    #   environment:
+    #     PORT: 45876
+    #     # Do not remove quotes around the key
+    #     KEY: 'your_beszel_agent_key_here'
